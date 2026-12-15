@@ -7,10 +7,7 @@ import 'dart:ffi';
 import 'dart:isolate';
 
 import 'package:media_kit/generated/libmpv/bindings.dart' as generated;
-import 'package:media_kit/src/player/native/core/execmem_restriction.dart';
 import 'package:media_kit/src/player/native/core/initializer_isolate.dart';
-import 'package:media_kit/src/player/native/core/initializer_native_callable.dart';
-import 'package:media_kit/src/values.dart';
 
 /// {@template initializer}
 ///
@@ -40,33 +37,18 @@ class Initializer {
     Future<void> Function(Pointer<generated.mpv_event>) callback, {
     Map<String, String> options = const {},
   }) async {
-    // Hot-restart tears down the Dart isolate, which invalidates any previously
-    // registered `NativeCallable` trampolines. In debug mode, prefer the isolate
-    // based implementation to avoid native -> Dart callbacks that can outlive
-    // the isolate and crash with "Callback invoked after it has been deleted".
-    // See: https://github.com/media-kit/media-kit/issues/1340
-    // We still use NativeCallable based implementation in release mode and unit tests for better performance.
-    if (kDebugMode && isMainIsolate()) {
-      return InitializerIsolate().create(callback, options: options);
-    }
-    if (!isExecmemRestricted) {
-      return InitializerNativeCallable(mpv).create(callback, options: options);
-    } else {
-      return InitializerIsolate().create(callback, options: options);
-    }
+    // A NativeCallable wakeup callback dies with its isolate, while libmpv's core thread keeps running and calls it.
+    // That aborts the process ("Callback invoked after it has been deleted", "Cannot invoke native callback outside
+    // an isolate") on hot restart, when Android destroys the activity while a player is alive, and when a wakeup is
+    // in flight during dispose. The isolate based pump has no native -> Dart callback: a helper isolate waits in
+    // mpv_wait_event and posts events as port messages, and a message to an isolate that is gone is dropped.
+    // See: https://github.com/media-kit/media-kit/issues/1340, #1443, #1477.
+    return InitializerIsolate().create(callback, options: options);
   }
 
   /// Disposes [Pointer<mpv_handle>].
   void dispose(Pointer<generated.mpv_handle> ctx) {
-    if (kDebugMode && isMainIsolate()) {
-      InitializerIsolate().dispose(mpv, ctx);
-      return;
-    }
-    if (!isExecmemRestricted) {
-      InitializerNativeCallable(mpv).dispose(ctx);
-    } else {
-      InitializerIsolate().dispose(mpv, ctx);
-    }
+    InitializerIsolate().dispose(mpv, ctx);
   }
 
   bool isMainIsolate() {

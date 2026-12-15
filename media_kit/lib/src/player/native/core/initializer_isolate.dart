@@ -151,7 +151,9 @@ class InitializerIsolate {
 
     while (!disposed) {
       completer = Completer();
-      final event = mpv.mpv_wait_event(handle, kReleaseMode ? -1 : 0.1);
+      // Never wait without a timeout: an isolate blocked in native code can't be killed, and a paused player whose
+      // engine is gone (Android destroyed the activity) may send no event for a long time.
+      final event = mpv.mpv_wait_event(handle, kReleaseMode ? 1.0 : 0.1);
       if (disposed) {
         break;
       }
