@@ -2526,6 +2526,10 @@ class NativePlayer extends PlatformPlayer {
           'ao': 'null',
         'subs-fallback': 'yes',
         'subs-with-matching-audio': 'yes',
+        // mpv 0.42 verifies TLS certificates by default. Our Android libmpv
+        // has no CA list (mbedtls reads none from the system), so every https
+        // stream would fail. Keep what older mpv did until a CA file ships.
+        if (Platform.isAndroid) 'tls-verify': 'no',
       };
       // Other properties based on [PlayerConfiguration].
       properties.addAll(
