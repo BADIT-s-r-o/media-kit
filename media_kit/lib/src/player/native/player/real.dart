@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:image/image.dart';
 import 'package:meta/meta.dart';
@@ -112,15 +113,36 @@ class NativePlayer extends PlatformPlayer {
 
       Initializer(mpv).dispose(ctx);
 
-      Future.delayed(const Duration(seconds: 5), () {
-        mpv.mpv_terminate_destroy(ctx);
-      });
+      final libmpv = NativeLibrary.path;
+      final address = ctx.address;
+      Future.delayed(
+        const Duration(seconds: 5),
+        () => _terminate(libmpv, address),
+      );
     }
 
     if (synchronized) {
       return lock.synchronized(function);
     } else {
       return function();
+    }
+  }
+
+  /// Destroys the mpv handle at [address] on a short-lived isolate.
+  ///
+  /// mpv_terminate_destroy joins mpv's core thread, which tears down the
+  /// video output and the decoders first; on the UI thread that froze the app
+  /// for up to seconds (#700). No retry on failure: the handle may already be
+  /// gone, and destroying it twice is a double free.
+  static Future<void> _terminate(String libmpv, int address) async {
+    try {
+      await Isolate.run(
+        () => generated
+            .MPV(DynamicLibrary.open(libmpv))
+            .mpv_terminate_destroy(Pointer.fromAddress(address)),
+      );
+    } catch (exception) {
+      print('media_kit: mpv_terminate_destroy failed: $exception');
     }
   }
 
