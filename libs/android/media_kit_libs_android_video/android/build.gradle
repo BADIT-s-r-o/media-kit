@@ -57,12 +57,13 @@ task downloadDependencies(type: Exec) {
         outputDir.mkdirs()
 
         // Download all *.jar dependencies & verify their MD5 checksums.
-        // The `full` flavour: every FFmpeg decoder, demuxer and parser (TrueHD, MLP and PGS among them), still LGPL.
+        // Our own build (BADIT-s-r-o/libmpv-android-video-build, flavour `webshare`): every FFmpeg decoder, demuxer
+        // and parser (TrueHD, MLP and PGS among them), built for speed, with a build ID. Still LGPL.
         def filesToDownload = [
-            ["url": "https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.11/full-arm64-v8a.jar", "md5": "86f2c8faeb66af1878b3a16f67831cb3", "destination": file("$buildDir/v1.1.11/full-arm64-v8a.jar")],
-            ["url": "https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.11/full-armeabi-v7a.jar", "md5": "93542d40e44f3afad3aa773674e8eaa5", "destination": file("$buildDir/v1.1.11/full-armeabi-v7a.jar")],
-            ["url": "https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.11/full-x86_64.jar", "md5": "44b7efdbaf3626d6b24afaf5d497a369", "destination": file("$buildDir/v1.1.11/full-x86_64.jar")],
-            ["url": "https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.11/full-x86.jar", "md5": "e69a9bbd7fb587deb33dd10fecc2fecc", "destination": file("$buildDir/v1.1.11/full-x86.jar")]
+            ["url": "https://github.com/BADIT-s-r-o/libmpv-android-video-build/releases/download/webshare-2026-12-15/webshare-arm64-v8a.jar", "md5": "08d69257b2cc532943b2c40537436dbb", "destination": file("$buildDir/webshare-2026-12-15/webshare-arm64-v8a.jar")],
+            ["url": "https://github.com/BADIT-s-r-o/libmpv-android-video-build/releases/download/webshare-2026-12-15/webshare-armeabi-v7a.jar", "md5": "2a85f773258b0a62a6b73d4d795d60ad", "destination": file("$buildDir/webshare-2026-12-15/webshare-armeabi-v7a.jar")],
+            ["url": "https://github.com/BADIT-s-r-o/libmpv-android-video-build/releases/download/webshare-2026-12-15/webshare-x86_64.jar", "md5": "37bd2bb6d386fc1b2db30720e843e5c7", "destination": file("$buildDir/webshare-2026-12-15/webshare-x86_64.jar")],
+            ["url": "https://github.com/BADIT-s-r-o/libmpv-android-video-build/releases/download/webshare-2026-12-15/webshare-x86.jar", "md5": "74e9354ee6075a9ed066b7e9e12085f9", "destination": file("$buildDir/webshare-2026-12-15/webshare-x86.jar")]
         ]
 
         filesToDownload.each { fileInfo ->
