@@ -79,6 +79,9 @@ class VideoController {
     () async {
       final completer = Completer();
       WidgetsBinding.instance.addPostFrameCallback((_) => completer.complete());
+      // A post-frame callback doesn't schedule a frame: with nothing else drawing it would never run, and every
+      // player call waiting for the video output would stall until something redraws.
+      WidgetsBinding.instance.scheduleFrame();
       await completer.future;
 
       try {
