@@ -2642,7 +2642,9 @@ class NativePlayer extends PlatformPlayer {
   }
 
   Future<void> _setPropertyFlag(String name, bool value) async {
-    final ptr = calloc<Bool>(1)..value = value;
+    // MPV_FORMAT_FLAG is a C int: libmpv reads 4 bytes, so a 1 byte Bool let it read past the allocation and could
+    // turn false into true (pause=false arriving as pause=true). See: https://github.com/media-kit/media-kit/issues/1482
+    final ptr = calloc<Int32>(1)..value = value ? 1 : 0;
     await _setProperty(
       name,
       generated.mpv_format.MPV_FORMAT_FLAG,
