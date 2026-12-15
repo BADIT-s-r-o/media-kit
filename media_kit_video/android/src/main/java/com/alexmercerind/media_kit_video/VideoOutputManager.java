@@ -46,6 +46,16 @@ public class VideoOutputManager {
         }
     }
 
+    /** Disposes every video output, e.g. when the plugin detaches from its engine. */
+    public void disposeAll() {
+        synchronized (lock) {
+            for (VideoOutput videoOutput : videoOutputs.values()) {
+                videoOutput.dispose();
+            }
+            videoOutputs.clear();
+        }
+    }
+
     public void setSurfaceSize(long handle, int width, int height) {
         synchronized (lock) {
             Log.i(TAG, String.format(Locale.ENGLISH, "com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: %d %d %d", handle, width, height));

@@ -7,6 +7,8 @@
  */
 package com.alexmercerind.media_kit_video;
 
+import android.util.Log;
+
 import androidx.annotation.NonNull;
 
 import java.util.HashMap;
@@ -38,7 +40,7 @@ public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler {
         switch (call.method) {
             case "VideoOutputManager.Create": {
                 final long handle = Long.parseLong(call.argument("handle"));
-                videoOutputManager.create(handle, (id, wid, width, height) -> channel.invokeMethod("VideoOutput.Resize", new HashMap<String, Object>() {{
+                videoOutputManager.create(handle, (id, wid, width, height) -> invokeMethod("VideoOutput.Resize", new HashMap<String, Object>() {{
                     put("handle", handle);
                     put("id", id);
                     put("wid", wid);
@@ -77,8 +79,20 @@ public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler {
         }
     }
 
+    /** Sends {@code method} to Dart; a failure (engine detaching) is logged instead of crashing the app. */
+    private void invokeMethod(String method, Object arguments) {
+        try {
+            channel.invokeMethod(method, arguments);
+        } catch (Throwable e) {
+            Log.e("media_kit", "invokeMethod: " + method, e);
+        }
+    }
+
     @Override
     public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
+        // The engine is going away while players may still be alive (Android destroyed the activity): release their
+        // surfaces now, or their frames keep reaching a detached engine (#1289).
+        videoOutputManager.disposeAll();
         channel.setMethodCallHandler(null);
     }
 }

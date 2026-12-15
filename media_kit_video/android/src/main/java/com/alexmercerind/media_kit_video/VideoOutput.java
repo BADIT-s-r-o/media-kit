@@ -95,8 +95,14 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
         synchronized (lock) {
             Log.i(TAG, "onSurfaceAvailable");
             id = surfaceProducer.id();
+            final long previous = wid;
             wid = newGlobalObjectRef(surfaceProducer.getSurface());
             textureUpdateCallback.onTextureUpdate(id, wid, surfaceProducer.getWidth(), surfaceProducer.getHeight());
+            // Every resize makes a new global reference; the previous one was never deleted. mpv may use it until
+            // the new --wid reaches it, hence the same delay as onSurfaceCleanup.
+            if (previous != 0) {
+                handler.postDelayed(() -> deleteGlobalObjectRef(previous), 5000);
+            }
         }
     }
 
@@ -108,6 +114,7 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
             if (wid != 0) {
                 final long widReference = wid;
                 handler.postDelayed(() -> deleteGlobalObjectRef(widReference), 5000);
+                wid = 0;
             }
         }
     }
