@@ -92,6 +92,9 @@ class AndroidVideoController extends PlatformVideoController {
   /// [StreamSubscription] for listening to video [Rect].
   StreamSubscription<VideoParams>? videoParamsSubscription;
 
+  /// The video size last given to a SurfaceView output with --vo=mediacodec_embed.
+  (int, int)? _maybeVideoSize;
+
   /// {@macro android_video_controller}
   AndroidVideoController._(
     super.player,
@@ -119,8 +122,21 @@ class AndroidVideoController extends PlatformVideoController {
           return;
         }
         // A SurfaceView output: the view sizes its own surface, and [rect] stays the surface's size (from
-        // VideoOutput.Resize) for --android-surface-size. Only the first frame is reported here.
+        // VideoOutput.Resize) for --android-surface-size. With --vo=mediacodec_embed the decoder fills the whole
+        // surface, so the view takes the video's shape instead (centred, letterboxed by the app's background).
         if (configuration.androidSurfaceView) {
+          if (configuration.vo == 'mediacodec_embed' &&
+              (width, height) != _maybeVideoSize) {
+            _maybeVideoSize = (width, height);
+            await _channel.invokeMethod(
+              'VideoOutputManager.SetSurfaceSize',
+              {
+                'handle': (await player.handle).toString(),
+                'width': width.toString(),
+                'height': height.toString(),
+              },
+            );
+          }
           if (!waitUntilFirstFrameRenderedCompleter.isCompleted) {
             waitUntilFirstFrameRenderedCompleter.complete();
           }

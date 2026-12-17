@@ -10,10 +10,13 @@ package com.alexmercerind.media_kit_video;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.content.Context;
+import android.view.Gravity;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
@@ -33,8 +36,11 @@ public class SurfaceViewOutput implements Output, SurfaceHolder.Callback {
     private final TextureUpdateCallback textureUpdateCallback;
     private final Object lock = new Object();
 
-    private SurfaceView view;
+    private AspectSurfaceView view;
+    private Surface surface;
     private long wid = 0;
+    /** The video's width / height with --vo=mediacodec_embed ({@link #setSurfaceSize}); 0 fills the screen. */
+    private float aspect = 0;
     private int width = 1;
     private int height = 1;
 
@@ -45,13 +51,14 @@ public class SurfaceViewOutput implements Output, SurfaceHolder.Callback {
     /** Puts the view behind everything else in [container] (the activity's content view). Main thread. */
     public void attach(@NonNull ViewGroup container) {
         detach();
-        view = new SurfaceView(container.getContext());
+        view = new AspectSurfaceView(container.getContext());
+        view.aspect = aspect;
         // The remote's focus stays in Flutter
         view.setFocusable(false);
         view.setFocusableInTouchMode(false);
         view.getHolder().addCallback(this);
-        container.addView(view, 0, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        container.addView(view, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
     }
 
     /** Takes the view off the screen, which destroys its surface. Main thread. */
@@ -81,9 +88,15 @@ public class SurfaceViewOutput implements Output, SurfaceHolder.Callback {
     private void onSurface(Surface surface, int width, int height) {
         synchronized (lock) {
             Log.i(TAG, "onSurface " + width + "x" + height);
-            final long previous = wid;
             this.width = width;
             this.height = height;
+            // The view took the video's shape: the decoder keeps its surface, a new --wid would restart it
+            if (aspect > 0 && surface == this.surface && wid != 0) {
+                textureUpdateCallback.onTextureUpdate(0, wid, width, height);
+                return;
+            }
+            final long previous = wid;
+            this.surface = surface;
             wid = VideoOutput.newGlobalObjectRef(surface);
             textureUpdateCallback.onTextureUpdate(0, wid, width, height);
             // mpv may use the previous reference until the new --wid reaches it
@@ -102,12 +115,42 @@ public class SurfaceViewOutput implements Output, SurfaceHolder.Callback {
             final long reference = wid;
             handler.postDelayed(() -> VideoOutput.deleteGlobalObjectRef(reference), 5000);
             wid = 0;
+            surface = null;
         }
     }
 
+    /** With --vo=mediacodec_embed: the video's display size, which the view takes the shape of. Main thread. */
     @Override
     public void setSurfaceSize(int width, int height) {
-        // The view decides the surface's size
+        if (width <= 0 || height <= 0) return;
+        aspect = (float) width / height;
+        if (view != null) {
+            view.aspect = aspect;
+            view.requestLayout();
+        }
+    }
+
+    /** A SurfaceView as large as its parent, or, with an [aspect], the largest box of that shape inside it. */
+    private static final class AspectSurfaceView extends SurfaceView {
+        float aspect = 0;
+
+        AspectSurfaceView(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int height = MeasureSpec.getSize(heightMeasureSpec);
+            if (aspect > 0 && width > 0 && height > 0) {
+                if (width > height * aspect) {
+                    width = Math.round(height * aspect);
+                } else {
+                    height = Math.round(width / aspect);
+                }
+            }
+            setMeasuredDimension(width, height);
+        }
     }
 
     @Override
