@@ -68,11 +68,13 @@ class VideoController {
   /// [Rect] of the video output, received from the native implementation.
   final ValueNotifier<Rect?> rect = ValueNotifier<Rect?>(null);
 
+  /// The configuration this controller was made with.
+  final VideoControllerConfiguration configuration;
+
   /// {@macro video_controller}
   VideoController(
     this.player, {
-    VideoControllerConfiguration configuration =
-        const VideoControllerConfiguration(),
+    this.configuration = const VideoControllerConfiguration(),
   }) {
     player.platform?.isVideoControllerAttached = true;
 

@@ -121,6 +121,15 @@ class VideoControllerConfiguration {
   /// * [vo] != gpu : `false`
   final bool? androidAttachSurfaceAfterVideoParameters;
 
+  /// Android only: show the video on its own `SurfaceView`, full screen behind the Flutter view, instead of a Flutter
+  /// texture. mpv draws straight into the surface and Flutter composites nothing per frame. Needed where the texture
+  /// shows black (NVIDIA Tegra with Impeller on Vulkan). The app's Flutter view must be transparent (`MainActivity`
+  /// with `BackgroundMode.transparent`), and so must every layer over the video; [Video] paints nothing itself.
+  /// Ignored on other platforms.
+  ///
+  /// Default: `false`
+  final bool androidSurfaceView;
+
   /// {@macro video_controller_configuration}
   const VideoControllerConfiguration({
     this.vo,
@@ -130,6 +139,7 @@ class VideoControllerConfiguration {
     this.scale = 1.0,
     this.enableHardwareAcceleration = true,
     this.androidAttachSurfaceAfterVideoParameters,
+    this.androidSurfaceView = false,
   });
 
   /// Returns a copy of this class with the given fields replaced by the new values.
@@ -141,6 +151,7 @@ class VideoControllerConfiguration {
     int? height,
     bool? enableHardwareAcceleration,
     bool? androidAttachSurfaceAfterVideoParameters,
+    bool? androidSurfaceView,
   }) =>
       VideoControllerConfiguration(
         vo: vo ?? this.vo,
@@ -153,5 +164,6 @@ class VideoControllerConfiguration {
         androidAttachSurfaceAfterVideoParameters:
             androidAttachSurfaceAfterVideoParameters ??
                 this.androidAttachSurfaceAfterVideoParameters,
+        androidSurfaceView: androidSurfaceView ?? this.androidSurfaceView,
       );
 }

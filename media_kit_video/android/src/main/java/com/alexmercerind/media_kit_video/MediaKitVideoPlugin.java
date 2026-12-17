@@ -14,6 +14,8 @@ import androidx.annotation.NonNull;
 import java.util.HashMap;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
+import io.flutter.embedding.engine.plugins.activity.ActivityAware;
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler;
@@ -22,7 +24,7 @@ import io.flutter.plugin.common.MethodChannel.Result;
 /**
  * MediaKitVideoPlugin
  */
-public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler {
+public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler, ActivityAware {
     private MethodChannel channel;
     private VideoOutputManager videoOutputManager;
 
@@ -32,7 +34,28 @@ public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler {
         channel.setMethodCallHandler(this);
 
         videoOutputManager = new VideoOutputManager(flutterPluginBinding.getTextureRegistry());
+    }
 
+    // SurfaceView outputs live in the activity's content view, behind the Flutter view
+
+    @Override
+    public void onAttachedToActivity(@NonNull ActivityPluginBinding binding) {
+        videoOutputManager.setContainer(binding.getActivity().findViewById(android.R.id.content));
+    }
+
+    @Override
+    public void onDetachedFromActivityForConfigChanges() {
+        videoOutputManager.setContainer(null);
+    }
+
+    @Override
+    public void onReattachedToActivityForConfigChanges(@NonNull ActivityPluginBinding binding) {
+        onAttachedToActivity(binding);
+    }
+
+    @Override
+    public void onDetachedFromActivity() {
+        videoOutputManager.setContainer(null);
     }
 
     @Override
@@ -40,7 +63,8 @@ public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler {
         switch (call.method) {
             case "VideoOutputManager.Create": {
                 final long handle = Long.parseLong(call.argument("handle"));
-                videoOutputManager.create(handle, (id, wid, width, height) -> invokeMethod("VideoOutput.Resize", new HashMap<String, Object>() {{
+                final boolean surfaceView = "true".equals(call.argument("surfaceView"));
+                videoOutputManager.create(handle, surfaceView, (id, wid, width, height) -> invokeMethod("VideoOutput.Resize", new HashMap<String, Object>() {{
                     put("handle", handle);
                     put("id", id);
                     put("wid", wid);

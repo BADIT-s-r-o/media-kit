@@ -9,6 +9,8 @@ package com.alexmercerind.media_kit_video;
 
 import android.util.Log;
 
+import android.view.ViewGroup;
+
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Objects;
@@ -18,7 +20,7 @@ import io.flutter.view.TextureRegistry;
 public class VideoOutputManager {
     private static final String TAG = "VideoOutputManager";
 
-    private final HashMap<Long, VideoOutput> videoOutputs = new HashMap<>();
+    private final HashMap<Long, Output> videoOutputs = new HashMap<>();
     private final TextureRegistry textureRegistryReference;
     private final Object lock = new Object();
 
@@ -26,12 +28,36 @@ public class VideoOutputManager {
         this.textureRegistryReference = textureRegistryReference;
     }
 
-    public void create(long handle, TextureUpdateCallback textureUpdateCallback) {
+    /** The activity's content view, where {@link SurfaceViewOutput}s put their view; null without an activity. */
+    private ViewGroup container;
+
+    /** [surfaceView]: the output is a {@link SurfaceViewOutput}, shown behind the Flutter view. Main thread. */
+    public void create(long handle, boolean surfaceView, TextureUpdateCallback textureUpdateCallback) {
         synchronized (lock) {
-            Log.i(TAG, String.format(Locale.ENGLISH, "com.alexmercerind.media_kit_video.VideoOutputManager.create: %d", handle));
+            Log.i(TAG, String.format(Locale.ENGLISH, "com.alexmercerind.media_kit_video.VideoOutputManager.create: %d surfaceView=%b", handle, surfaceView));
             if (!videoOutputs.containsKey(handle)) {
-                final VideoOutput videoOutput = new VideoOutput(textureRegistryReference, textureUpdateCallback);
-                videoOutputs.put(handle, videoOutput);
+                if (surfaceView) {
+                    final SurfaceViewOutput output = new SurfaceViewOutput(textureUpdateCallback);
+                    if (container != null) output.attach(container);
+                    videoOutputs.put(handle, output);
+                } else {
+                    videoOutputs.put(handle, new VideoOutput(textureRegistryReference, textureUpdateCallback));
+                }
+            }
+        }
+    }
+
+    /** The activity came or went (null): moves the {@link SurfaceViewOutput}s' views along. Main thread. */
+    public void setContainer(ViewGroup container) {
+        synchronized (lock) {
+            this.container = container;
+            for (Output output : videoOutputs.values()) {
+                if (!(output instanceof SurfaceViewOutput)) continue;
+                if (container == null) {
+                    ((SurfaceViewOutput) output).detach();
+                } else {
+                    ((SurfaceViewOutput) output).attach(container);
+                }
             }
         }
     }
@@ -49,7 +75,7 @@ public class VideoOutputManager {
     /** Disposes every video output, e.g. when the plugin detaches from its engine. */
     public void disposeAll() {
         synchronized (lock) {
-            for (VideoOutput videoOutput : videoOutputs.values()) {
+            for (Output videoOutput : videoOutputs.values()) {
                 videoOutput.dispose();
             }
             videoOutputs.clear();

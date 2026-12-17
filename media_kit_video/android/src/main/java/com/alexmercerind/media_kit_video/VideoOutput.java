@@ -18,7 +18,7 @@ import java.util.Objects;
 
 import io.flutter.view.TextureRegistry;
 
-public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
+public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback, Output {
     private static final String TAG = "VideoOutput";
     private static final Method newGlobalObjectRef;
     private static final Method deleteGlobalObjectRef;
@@ -56,6 +56,7 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
         surfaceProducer.setCallback(this);
     }
 
+    @Override
     public void dispose() {
         synchronized (lock) {
             try {
@@ -72,6 +73,7 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
         }
     }
 
+    @Override
     public void setSurfaceSize(int width, int height) {
         setSurfaceSize(width, height, false);
     }
@@ -119,7 +121,7 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
         }
     }
 
-    private static long newGlobalObjectRef(Object object) {
+    static long newGlobalObjectRef(Object object) {
         Log.i(TAG, String.format(Locale.ENGLISH, "newGlobalRef: object = %s", object));
         try {
             return (long) Objects.requireNonNull(newGlobalObjectRef.invoke(null, object));
@@ -129,7 +131,7 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
         }
     }
 
-    private static void deleteGlobalObjectRef(long ref) {
+    static void deleteGlobalObjectRef(long ref) {
         if (deletedGlobalObjectRefs.contains(ref)) {
             Log.i(TAG, String.format(Locale.ENGLISH, "deleteGlobalObjectRef: ref = %d ALREADY DELETED", ref));
             return;

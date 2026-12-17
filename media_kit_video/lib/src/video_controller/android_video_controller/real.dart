@@ -115,9 +115,20 @@ class AndroidVideoController extends PlatformVideoController {
         }
 
         final isZero = width == 0 || height == 0;
+        if (isZero) {
+          return;
+        }
+        // A SurfaceView output: the view sizes its own surface, and [rect] stays the surface's size (from
+        // VideoOutput.Resize) for --android-surface-size. Only the first frame is reported here.
+        if (configuration.androidSurfaceView) {
+          if (!waitUntilFirstFrameRenderedCompleter.isCompleted) {
+            waitUntilFirstFrameRenderedCompleter.complete();
+          }
+          return;
+        }
         final isSame = width == rect.value?.width.toInt() &&
             height == rect.value?.height.toInt();
-        if (isZero || isSame) {
+        if (isSame) {
           return;
         }
 
@@ -201,12 +212,19 @@ class AndroidVideoController extends PlatformVideoController {
     // Store the [VideoController] in the [_controllers].
     _controllers[handle] = controller;
 
-    await _channel.invokeMethod(
-      'VideoOutputManager.Create',
-      {
-        'handle': handle.toString(),
-      },
-    );
+    Future<void> createOutput() => _channel.invokeMethod(
+          'VideoOutputManager.Create',
+          {
+            'handle': handle.toString(),
+            'surfaceView': configuration.androidSurfaceView.toString(),
+          },
+        );
+
+    // A SurfaceView output may get its surface at once (the view is built before the controller), which sets --wid
+    // and --vo: the defaults below must already be in place, or their vo=null would undo it.
+    if (!configuration.androidSurfaceView) {
+      await createOutput();
+    }
 
     await controller.setProperties(
       {
@@ -223,6 +241,10 @@ class AndroidVideoController extends PlatformVideoController {
         'hwdec-codecs': 'h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1',
       },
     );
+
+    if (configuration.androidSurfaceView) {
+      await createOutput();
+    }
 
     // Return the [PlatformVideoController].
     return controller;
