@@ -37,7 +37,19 @@ class AndroidVideoController extends PlatformVideoController {
 
   NativePlayer get platform => player.platform as NativePlayer;
 
+  /// This controller or its player is disposed. [NativePlayer.dispose] marks
+  /// the player disposed before it disposes this controller, so a surface
+  /// change queued on [lock] meanwhile (the video view leaving the screen as
+  /// the player closes) must check the player too, or mpv throws
+  /// "[Player] has been disposed".
+  bool get _gone => _disposed || platform.disposed;
+
+  /// Checked right before the call, with no await in between, so a disposed
+  /// player is never touched.
   Future<void> setProperty(String key, String value) async {
+    if (_gone) {
+      return;
+    }
     await platform.setProperty(key, value, waitForInitialization: false);
   }
 
@@ -50,7 +62,7 @@ class AndroidVideoController extends PlatformVideoController {
   /// Listener for updating the --wid property.
   Future<void> widListener() {
     return lock.synchronized(() async {
-      if (_disposed) {
+      if (_gone) {
         return;
       }
       final width = rect.value?.width.toInt() ?? 1;
@@ -61,11 +73,11 @@ class AndroidVideoController extends PlatformVideoController {
       final voValue = widValue == '0' ? 'null' : configuration.vo!;
       final vidValue = widValue == '0' ? 'no' : 'auto';
       // It is important to re-initialize --vo after --android-surface-size.
-      if (_disposed) {
+      if (_gone) {
         return;
       }
       await setProperty('vo', 'null');
-      if (_disposed) {
+      if (_gone) {
         return;
       }
       await setProperties(
@@ -82,7 +94,7 @@ class AndroidVideoController extends PlatformVideoController {
       // Instead of seeking to the start (Duration.zero), seek to the current playback position
       // without jumping the user to the start of the media.
       final currentPosition = player.state.position;
-      if (_disposed) {
+      if (_gone) {
         return;
       }
       await player.seek(currentPosition);
